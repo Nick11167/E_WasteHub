@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "652698860752",
+    "project_id": "e-wastehub-9c83a",
+    "storage_bucket": "e-wastehub-9c83a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:652698860752:android:d04e4c8147871c226b72d5",
+        "android_client_info": {
+          "package_name": "com.example.e_wastehub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUrWolnmtQnnq93QpWWs2UlSPoIZ2d7CY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
