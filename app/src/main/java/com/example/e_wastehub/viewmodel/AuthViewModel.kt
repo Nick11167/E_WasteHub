@@ -14,9 +14,8 @@ sealed class AuthState {
     data object Success : AuthState()
 }
 
-class AuthViewModel(
-    private val repo: AuthRepository = AuthRepository()
-) : ViewModel() {
+class AuthViewModel : ViewModel() { private val repo: AuthRepository by lazy { AuthRepository() }
+
 
     private val _state = MutableStateFlow<AuthState>(AuthState.Idle)
     val state: StateFlow<AuthState> = _state

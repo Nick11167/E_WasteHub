@@ -1,3 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">E-WasteHub</string>
+    <string name="app_name">EWasteHub</string>
+    <string name="login">Login</string>
+    <string name="register">Register</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="full_name">Full Name</string>
+    <string name="phone_number">Phone Number</string>
+    <string name="select_role">Select Role</string>
+    <string name="user">User</string>
+    <string name="collector">Collector</string>
+    <string name="send_request">Send Pickup Request</string>
+    <string name="my_requests">My Requests</string>
+    <string name="rewards">Rewards</string>
+    <string name="logout">Logout</string>
+    <string name="ewaste_description">Describe your e-waste</string>
+    <string name="upload_image">Upload E-Waste Image</string>
+    <string name="submit_request">Submit Request</string>
+    <string name="accept">Accept</string>
+    <string name="complete">Mark Complete</string>
+    <string name="pending">Pending</string>
+    <string name="accepted">Accepted</string>
+    <string name="completed">Completed</string>
+    <string name="points">Points</string>
+    <string name="reward_points">Reward Points</string>
+    <string name="welcome_back">Welcome Back!</string>
+    <string name="no_requests">No requests yet</string>
+    <string name="address">Address / Location</string>
+    <string name="ewaste_type">E-Waste Type</string>
+    <string name="pending_requests">📋 Pending Requests</string>
 </resources>
