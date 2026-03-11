@@ -1,28 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Primary Green Eco Theme -->
-    <color name="primary">#1B5E20</color>
     <color name="primary_dark">#0A3D0C</color>
-    <color name="primary_light">#2E7D32</color>
-    <color name="accent">#69F0AE</color>
     <color name="accent_dark">#00C853</color>
 
     <!-- Background Colors -->
-    <color name="background">#F1F8E9</color>
     <color name="surface">#FFFFFF</color>
-    <color name="card_bg">#FFFFFF</color>
 
     <!-- Text Colors -->
-    <color name="text_primary">#1A1A2E</color>
-    <color name="text_secondary">#5C6E57</color>
-    <color name="text_on_primary">#FFFFFF</color>
     <color name="text_hint">#9E9E9E</color>
 
     <!-- Status Colors -->
     <color name="pending">#FF8F00</color>
-    <color name="accepted">#1565C0</color>
     <color name="completed">#2E7D32</color>
-    <color name="cancelled">#C62828</color>
 
     <!-- Reward Colors -->
     <color name="gold">#FFD700</color>
@@ -31,11 +21,10 @@
 
     <!-- Others -->
     <color name="divider">#E8F5E9</color>
-    <color name="shadow">#1A000000</color>
-    <color name="overlay">#80000000</color>
+    <color name="primary">#2E7D32</color>
+    <color name="accent">#81C784</color>
+    <color name="background">#F5F5F5</color>
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#757575</color>
     <color name="white">#FFFFFF</color>
-    <color name="black">#000000</color>
-    <color name="transparent">#00000000</color>
-    <color name="gradient_start">#1B5E20</color>
-    <color name="gradient_end">#388E3C</color>
 </resources>

@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 public class MainActivity extends AppCompatActivity {
@@ -20,8 +21,18 @@ public class MainActivity extends AppCompatActivity {
     private TextInputEditText etEmail, etPassword;
     private MaterialButton btnLogin;
     private TextView tvRegister;
+    private ProgressBar progressBar;
     private FirebaseAuth mAuth;
     private FirebaseFirestore db;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser != null) {
+            checkUserRoleAndRedirect(currentUser.getUid());
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,69 +42,85 @@ public class MainActivity extends AppCompatActivity {
         mAuth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
 
-        etEmail = findViewById(R.id.etEmail);
+        etEmail    = findViewById(R.id.etEmail);
         etPassword = findViewById(R.id.etPassword);
-        btnLogin = findViewById(R.id.btnLogin);
+        btnLogin   = findViewById(R.id.btnLogin);
         tvRegister = findViewById(R.id.tvRegister);
+        progressBar= findViewById(R.id.progressBar);
 
         btnLogin.setOnClickListener(v -> loginUser());
-
-        tvRegister.setOnClickListener(v -> {
-            startActivity(new Intent(this, RegisterActivity.class));
-        });
+        tvRegister.setOnClickListener(v ->
+                startActivity(new Intent(this, RegisterActivity.class)));
     }
 
     private void loginUser() {
-        String email = etEmail.getText().toString().trim();
+        String email    = etEmail.getText().toString().trim();
         String password = etPassword.getText().toString().trim();
 
         if (TextUtils.isEmpty(email)) {
-            etEmail.setError("Please enter email");
-            etEmail.requestFocus();
+            etEmail.setError("Email required");
             return;
         }
-        if (TextUtils.isEmpty(password)) {
-            etPassword.setError("Please enter password");
-            etPassword.requestFocus();
+        if (password.length() < 6) {
+            etPassword.setError("Min 6 characters");
             return;
         }
 
+        progressBar.setVisibility(View.VISIBLE);
         btnLogin.setEnabled(false);
-        btnLogin.setText("Logging in...");
 
         mAuth.signInWithEmailAndPassword(email, password)
-                .addOnSuccessListener(authResult -> {
-                    String uid = authResult.getUser().getUid();
-                    checkUserRoleAndRedirect(uid);
-                })
+                .addOnSuccessListener(authResult ->
+                        checkUserRoleAndRedirect(authResult.getUser().getUid()))
                 .addOnFailureListener(e -> {
-                    btnLogin.setEnabled(true);
-                    btnLogin.setText("LOGIN");
-                    Toast.makeText(this, "Login failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    resetButton();
+                    Toast.makeText(this,
+                            "Login Failed: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show();
                 });
     }
 
     private void checkUserRoleAndRedirect(String uid) {
         db.collection("users").document(uid).get()
                 .addOnSuccessListener(doc -> {
-                    btnLogin.setEnabled(true);
-                    btnLogin.setText("LOGIN");
                     if (doc.exists()) {
-                        String role = doc.getString("role");
-                        Intent intent;
-                        if ("collector".equals(role)) {
-                            intent = new Intent(this, CollectorDashboardActivity.class);
+                        String role    = doc.getString("role");
+                        Boolean isAdmin = doc.getBoolean("isAdmin");
+
+                        // FIXED: Admin redirect uncomment kiya
+                        if (isAdmin != null && isAdmin) {
+                            Toast.makeText(this,
+                                    "Welcome Admin!", Toast.LENGTH_SHORT).show();
+                            startActivity(new Intent(this,
+                                    AdminDashboardActivity.class));  // FIXED
+
+                        } else if ("collector".equals(role)) {
+                            startActivity(new Intent(this,
+                                    CollectorDashboardActivity.class));
+
                         } else {
-                            intent = new Intent(this, UserDashboardActivity.class);
+                            startActivity(new Intent(this,
+                                    UserDashboardActivity.class));
                         }
-                        startActivity(intent);
                         finish();
+
+                    } else {
+                        resetButton();
+                        Toast.makeText(this,
+                                "Account not found!",
+                                Toast.LENGTH_SHORT).show();
                     }
                 })
                 .addOnFailureListener(e -> {
-                    btnLogin.setEnabled(true);
-                    btnLogin.setText("LOGIN");
-                    Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    resetButton();
+                    Toast.makeText(this,
+                            "Error: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show();
                 });
+    }
+
+    private void resetButton() {
+        progressBar.setVisibility(View.GONE);
+        btnLogin.setEnabled(true);
     }
 }

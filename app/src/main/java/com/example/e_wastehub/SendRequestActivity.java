@@ -7,48 +7,48 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.ImageView;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.cardview.widget.CardView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-import com.example.e_wastehub.models.PickupRequest;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationServices;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
-import java.util.UUID;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 public class SendRequestActivity extends AppCompatActivity {
 
-    private TextInputEditText etEwasteType, etDescription, etAddress;
+    private TextInputEditText etEwasteType, etDescription, etAddress, etPincode;
     private MaterialButton btnSubmit;
-    private CardView cardUpload;
     private ImageView ivEwasteImage;
+    private ProgressBar progressBar;
 
     private FirebaseAuth mAuth;
     private FirebaseFirestore db;
-    private StorageReference storageRef;
+    private FusedLocationProviderClient fusedLocationClient;
 
     private Uri selectedImageUri = null;
-    private String uploadedImageUrl = "";
+    private double currentLat = 0.0, currentLng = 0.0;
 
-    // Image picker launcher
     private final ActivityResultLauncher<String> imagePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) {
                     selectedImageUri = uri;
                     ivEwasteImage.setImageURI(uri);
-                    ivEwasteImage.setVisibility(android.view.View.VISIBLE);
-                    findViewById(R.id.layoutUploadPlaceholder).setVisibility(android.view.View.GONE);
+                    ivEwasteImage.setVisibility(View.VISIBLE);
                 }
             });
 
@@ -57,124 +57,174 @@ public class SendRequestActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_send_request);
 
-        mAuth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
-        storageRef = FirebaseStorage.getInstance().getReference("ewaste_images");
+        mAuth  = FirebaseAuth.getInstance();
+        db     = FirebaseFirestore.getInstance();
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
 
-        etEwasteType = findViewById(R.id.etEwasteType);
+        etEwasteType  = findViewById(R.id.etEwasteType);
         etDescription = findViewById(R.id.etDescription);
-        etAddress = findViewById(R.id.etAddress);
-        btnSubmit = findViewById(R.id.btnSubmit);
-        cardUpload = findViewById(R.id.cardUpload);
+        etAddress     = findViewById(R.id.etAddress);
+        etPincode     = findViewById(R.id.etPincode);
+        btnSubmit     = findViewById(R.id.btnSubmit);
         ivEwasteImage = findViewById(R.id.ivEwasteImage);
+        progressBar   = findViewById(R.id.progressBar);
 
-        // Back button
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
-        // Image upload tap
-        cardUpload.setOnClickListener(v -> checkPermissionAndPickImage());
+        findViewById(R.id.cardUpload).setOnClickListener(v ->
+                checkPermissionAndPickImage());
 
-        // Submit
+        getLastLocation();
+        prefillUserAddress();
+
         btnSubmit.setOnClickListener(v -> validateAndSubmit());
     }
 
-    private void checkPermissionAndPickImage() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.READ_MEDIA_IMAGES}, 100);
-            } else {
-                imagePickerLauncher.launch("image/*");
-            }
-        } else {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 100);
-            } else {
-                imagePickerLauncher.launch("image/*");
-            }
-        }
+    private void prefillUserAddress() {
+        String uid = mAuth.getUid();
+        if (uid == null) return;
+
+        db.collection("users").document(uid).get()
+                .addOnSuccessListener(doc -> {
+                    if (doc.exists()) {
+                        String address = doc.getString("address");
+                        String pincode = doc.getString("pincode");
+
+                        if (address != null && !address.isEmpty())
+                            etAddress.setText(address);
+
+                        if (pincode != null && !pincode.isEmpty())
+                            etPincode.setText(pincode);
+                    }
+                });
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 100 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+    private void checkPermissionAndPickImage() {
+        String permission = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                ? Manifest.permission.READ_MEDIA_IMAGES
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+
+        if (ContextCompat.checkSelfPermission(this, permission)
+                != PackageManager.PERMISSION_GRANTED) {
+
+            ActivityCompat.requestPermissions(this,
+                    new String[]{permission}, 100);
+
+        } else {
             imagePickerLauncher.launch("image/*");
         }
     }
 
-    private void validateAndSubmit() {
-        String ewasteType = etEwasteType.getText().toString().trim();
-        String description = etDescription.getText().toString().trim();
-        String address = etAddress.getText().toString().trim();
+    private void getLastLocation() {
+        if (ActivityCompat.checkSelfPermission(this,
+                Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) {
 
-        if (TextUtils.isEmpty(ewasteType)) {
-            etEwasteType.setError("Please enter e-waste type");
-            etEwasteType.requestFocus();
+            fusedLocationClient.getLastLocation()
+                    .addOnSuccessListener(location -> {
+                        if (location != null) {
+                            currentLat = location.getLatitude();
+                            currentLng = location.getLongitude();
+                        }
+                    });
+
+        } else {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION},
+                    101);
+        }
+    }
+
+    private void validateAndSubmit() {
+
+        String type    = etEwasteType.getText().toString().trim();
+        String desc    = etDescription.getText().toString().trim();
+        String addr    = etAddress.getText().toString().trim();
+        String pincode = etPincode.getText().toString().trim();
+
+        if (TextUtils.isEmpty(type)) {
+            etEwasteType.setError("E-waste type required");
             return;
         }
-        if (TextUtils.isEmpty(address)) {
-            etAddress.setError("Please enter pickup address");
-            etAddress.requestFocus();
+
+        if (TextUtils.isEmpty(addr)) {
+            etAddress.setError("Address required");
+            return;
+        }
+
+        if (pincode.length() != 6) {
+            etPincode.setError("Enter valid 6-digit pincode");
             return;
         }
 
         btnSubmit.setEnabled(false);
-        btnSubmit.setText("Submitting...");
+        progressBar.setVisibility(View.VISIBLE);
 
-        if (selectedImageUri != null) {
-            // Upload image first, then submit
-            uploadImageAndSubmit(ewasteType, description, address);
-        } else {
-            // Submit without image
-            submitRequest(ewasteType, description, address, "");
+        // Development fix: store URI string directly
+        String imageUriString = selectedImageUri != null
+                ? selectedImageUri.toString()
+                : "";
+
+        String uid = mAuth.getUid();
+        if (uid == null) {
+            Toast.makeText(this, "User not logged in", Toast.LENGTH_SHORT).show();
+            return;
         }
-    }
-
-    private void uploadImageAndSubmit(String ewasteType, String description, String address) {
-        String imageName = UUID.randomUUID().toString() + ".jpg";
-        StorageReference imageRef = storageRef.child(imageName);
-
-        imageRef.putFile(selectedImageUri)
-                .addOnSuccessListener(taskSnapshot -> {
-                    imageRef.getDownloadUrl().addOnSuccessListener(uri -> {
-                        submitRequest(ewasteType, description, address, uri.toString());
-                    });
-                })
-                .addOnFailureListener(e -> {
-                    // If image upload fails, still submit without image
-                    Toast.makeText(this, "Image upload failed, submitting without image", Toast.LENGTH_SHORT).show();
-                    submitRequest(ewasteType, description, address, "");
-                });
-    }
-
-    private void submitRequest(String ewasteType, String description, String address, String imageUrl) {
-        String uid = mAuth.getCurrentUser().getUid();
 
         db.collection("users").document(uid).get()
                 .addOnSuccessListener(doc -> {
-                    String userName = doc.getString("name");
-                    String userPhone = doc.getString("phone");
 
-                    PickupRequest request = new PickupRequest(
-                            uid, userName, userPhone,
-                            ewasteType, description, address,
-                            imageUrl, 0.0, 0.0
-                    );
+                    String uName  = doc.getString("name");
+                    String uPhone = doc.getString("phone");
 
-                    db.collection("requests").add(request)
-                            .addOnSuccessListener(docRef -> {
-                                Toast.makeText(this, "✅ Request submitted successfully!", Toast.LENGTH_SHORT).show();
-                                finish();
-                            })
-                            .addOnFailureListener(e -> {
-                                btnSubmit.setEnabled(true);
-                                btnSubmit.setText("🚀  SUBMIT REQUEST");
-                                Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                            });
+                    saveToFirestore(type, desc, addr, pincode,
+                            imageUriString, uName, uPhone);
+                });
+    }
+
+    private void saveToFirestore(String type, String desc, String addr,
+                                 String pincode, String imageUri,
+                                 String uName, String uPhone) {
+
+        String requestId = db.collection("requests").document().getId();
+
+        Map<String, Object> req = new HashMap<>();
+        req.put("requestId", requestId);
+        req.put("userId", mAuth.getUid());
+        req.put("userName", uName);
+        req.put("userPhone", uPhone);
+        req.put("ewasteType", type);
+        req.put("description", desc);
+        req.put("address", addr);
+        req.put("pincode", pincode);
+        req.put("imageUrl", imageUri);
+        req.put("latitude", currentLat);
+        req.put("longitude", currentLng);
+        req.put("status", "pending");
+        req.put("timestamp", new Date());
+
+        db.collection("requests").document(requestId).set(req)
+                .addOnSuccessListener(aVoid -> {
+
+                    progressBar.setVisibility(View.GONE);
+
+                    Toast.makeText(this,
+                            "Request Sent Successfully!",
+                            Toast.LENGTH_LONG).show();
+
+                    // return result to dashboard so it refreshes
+                    setResult(RESULT_OK, new Intent());
+                    finish();
+                })
+
+                .addOnFailureListener(e -> {
+
+                    progressBar.setVisibility(View.GONE);
+                    btnSubmit.setEnabled(true);
+
+                    Toast.makeText(this,
+                            "Error: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show();
                 });
     }
 }

@@ -1,26 +1,22 @@
 package com.example.e_wastehub;
 
 import android.os.Bundle;
-import android.widget.TextView;
-import android.widget.Toast;
-
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
+import androidx.fragment.app.FragmentActivity;
 import com.example.e_wastehub.models.PickupRequest;
-import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.android.gms.maps.CameraUpdateFactory;
+import com.google.android.gms.maps.GoogleMap;
+import com.google.android.gms.maps.OnMapReadyCallback;
+import com.google.android.gms.maps.SupportMapFragment;
+import com.google.android.gms.maps.model.BitmapDescriptorFactory;
+import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.MarkerOptions;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
 
-import java.util.ArrayList;
-import java.util.List;
+public class CollectorMapActivity extends FragmentActivity implements OnMapReadyCallback {
 
-public class CollectorMapActivity extends AppCompatActivity {
-
-    private RecyclerView rvMapRequests;
+    private GoogleMap mMap;
     private FirebaseFirestore db;
-    private RequestAdapter adapter;
-    private final List<PickupRequest> requestList = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,34 +25,35 @@ public class CollectorMapActivity extends AppCompatActivity {
 
         db = FirebaseFirestore.getInstance();
 
-        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-
-        rvMapRequests = findViewById(R.id.rvMapRequests);
-        adapter = new RequestAdapter(requestList, "collector",
-                "", db);
-        rvMapRequests.setLayoutManager(new LinearLayoutManager(this));
-        rvMapRequests.setAdapter(adapter);
-
-        loadPendingRequests();
+        SupportMapFragment mapFragment = (SupportMapFragment) getSupportFragmentManager()
+                .findFragmentById(R.id.map);
+        if (mapFragment != null) {
+            mapFragment.getMapAsync(this);
+        }
     }
 
-    private void loadPendingRequests() {
+    @Override
+    public void onMapReady(GoogleMap googleMap) {
+        mMap = googleMap;
+
+        // Fetch pending requests and show on map
         db.collection("requests")
                 .whereEqualTo("status", "pending")
                 .get()
-                .addOnSuccessListener(snapshots -> {
-                    requestList.clear();
-                    for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                .addOnSuccessListener(queryDocumentSnapshots -> {
+                    for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
                         PickupRequest req = doc.toObject(PickupRequest.class);
-                        if (req != null) {
-                            req.setRequestId(doc.getId());
-                            requestList.add(req);
+                        if (req.getLatitude() != 0) {
+                            LatLng pos = new LatLng(req.getLatitude(), req.getLongitude());
+                            mMap.addMarker(new MarkerOptions()
+                                    .position(pos)
+                                    .title(req.getEwasteType())
+                                    .snippet(req.getAddress())
+                                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)));
+
+                            mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(pos, 10f));
                         }
                     }
-                    adapter.notifyDataSetChanged();
-                    Toast.makeText(this,
-                            requestList.size() + " pending requests found",
-                            Toast.LENGTH_SHORT).show();
                 });
     }
 }
